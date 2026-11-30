@@ -10,8 +10,15 @@ public record State(
     int[] CabinDirection,
     ArrayList<Integer> UpRequests,
     ArrayList<Integer> DownRequests,
-    ArrayList<CabinRequestStruct> CabinRequests
+    ArrayList<ArrayList<Integer>> CabinRequests
 ) {
+
+    private static ArrayList<ArrayList<Integer>> emptyCabinRequests(int n) {
+        ArrayList<ArrayList<Integer>> list = new ArrayList<>();
+        for (int i = 0; i < n; i++) list.add(new ArrayList<>());
+        return list;
+    }
+
     private static final State INITIAL = new State(
         false,
             new boolean[] {false, false, false, false},
@@ -20,7 +27,7 @@ public record State(
             new int[] {2, 2, 2, 2},
             new ArrayList<Integer>(),
             new ArrayList<Integer>(),
-            new ArrayList<CabinRequestStruct>()
+            emptyCabinRequests(4)
     );
 
     public static State initial() {

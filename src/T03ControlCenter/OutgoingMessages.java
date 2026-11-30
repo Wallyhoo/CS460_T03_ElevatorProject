@@ -7,6 +7,6 @@ import java.util.function.Consumer;
 public final class OutgoingMessages {
     private final ConcurrentLinkedQueue<ReturnMessages> queue = new ConcurrentLinkedQueue<>();
 
-    public void send(ReturnMessages m) { queue.offer(m); }   // decision thread
+    public void send(ReturnMessages m) { queue.offer(m); }
     public ReturnMessages poll() { return queue.poll(); }
 }

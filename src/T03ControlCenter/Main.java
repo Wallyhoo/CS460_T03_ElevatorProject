@@ -260,19 +260,24 @@ public class Main {
                 sb.AddCabinRequest(3, floor);
             }
 
-            State newState = sb.BuildNewState();
-            latestState.UpdateState(newState);
-
             // 3. Publish your own state whenever it changes
             ReturnMessages msg;
             while ((msg = outgoingMessages.poll()) != null) {
                 switch (msg) {
                     case ReturnMessages.GOTO g -> Protocol.writeMessage(out, Message.gotoFloor(g.ElevatorNum(), g.FloorNum()));
                     case ReturnMessages.ServiceFloor s -> Protocol.writeMessage(out, Message.service(s.ElevatorNum(), s.FloorNum()));
-                    case ReturnMessages.ClearRequest c -> Protocol.writeMessage(out, Message.clearRequest(c.FloorNum(), c.Direction()));
-                    case ReturnMessages.ClearButtons b -> Protocol.writeMessage(out, Message.clearButtons(b.ElevatorNum(), b.ButtonNum()));
+                    case ReturnMessages.ClearRequest c -> {
+                        Protocol.writeMessage(out, Message.clearRequest(c.FloorNum(), c.Direction()));
+                        sb.RemoveHallRequest(c.FloorNum(), c.Direction());
+                    }
+                    case ReturnMessages.ClearButtons b -> {
+                        Protocol.writeMessage(out, Message.clearButtons(b.ElevatorNum(), b.ButtonNum()));
+                        sb.RemoveCabinRequest(b.ElevatorNum(), b.ButtonNum());
+                    }
                 }
             }
+
+            if (sb.isDirty()) latestState.UpdateState(sb.BuildNewState());
 
             Thread.sleep(100);
         }
