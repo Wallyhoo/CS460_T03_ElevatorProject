@@ -1,5 +1,6 @@
 package T03ControlCenter;
 
+import Utilities.Message;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.SortedSet;
@@ -46,9 +47,8 @@ public class ControlCenterManager {
                 }
             }
             if (s.Fire()) {
-                for (int f : s.UpRequests()) outgoing.send(new ReturnMessages.ClearRequest(f, 0));
-                for (int f : s.DownRequests()) outgoing.send(new ReturnMessages.ClearRequest(f, 1));
-            }
+                for (int f : s.UpRequests()) outgoing.send(new ReturnMessages.ClearRequest(f, Message.DIR_UP));
+                for (int f : s.DownRequests()) outgoing.send(new ReturnMessages.ClearRequest(f, Message.DIR_DOWN));}
         }
     }
 
@@ -76,13 +76,12 @@ public class ControlCenterManager {
 
         if (q.remove(cur)) {
             outgoing.send(new ReturnMessages.ClearButtons(i, cur));
-            if (s.UpRequests().contains(cur))   outgoing.send(new ReturnMessages.ClearRequest(cur, 0));
-            if (s.DownRequests().contains(cur)) outgoing.send(new ReturnMessages.ClearRequest(cur, 1));
-        }
+            if (s.UpRequests().contains(cur))   outgoing.send(new ReturnMessages.ClearRequest(cur, Message.DIR_UP));
+            if (s.DownRequests().contains(cur)) outgoing.send(new ReturnMessages.ClearRequest(cur, Message.DIR_DOWN));}
 
         SortedSet<Integer> above = q.tailSet(cur + 1), below = q.headSet(cur);
         Integer next = null;
-        if (s.CabinDirection()[i] == 1) {
+        if (s.CabinDirection()[i] == Message.DIR_DOWN) {
             if (!below.isEmpty()) {
                 next = below.last();
             } else if (!above.isEmpty()) {
@@ -107,7 +106,8 @@ public class ControlCenterManager {
             if (s.KeysOn()[i]) continue;
             int dir = s.CabinDirection()[i];
             int difference = floorNumber - s.CabinLocation()[i];
-            if ((dir == 0 && difference >= 0) || dir == 2) {
+            // Idle, or already going up, and at or below the call
+            if ((dir == Message.DIR_IDLE || dir == Message.DIR_UP) && difference >= 0) {
                 if (Math.abs(difference) < shortest) { shortest = Math.abs(difference); elevator = i; }
             }
         }
@@ -124,7 +124,8 @@ public class ControlCenterManager {
             if (s.KeysOn()[i]) continue;
             int dir = s.CabinDirection()[i];
             int difference = s.CabinLocation()[i] - floorNumber;
-            if ((dir == 0 && difference >= 0) || dir == 1) {
+            // Idle, or already going down, and at or above the call
+            if ((dir == Message.DIR_IDLE || dir == Message.DIR_DOWN) && difference >= 0) {
                 if (Math.abs(difference) < shortest) { shortest = Math.abs(difference); elevator = i; }
             }
         }

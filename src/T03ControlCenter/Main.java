@@ -1,7 +1,6 @@
 package T03ControlCenter;
 
-import SoftwareBus.MessageBus;
-import SoftwareBus.SoftwareBusServer;
+import T05CommandCenter.command.BusConnection;
 import Utilities.Topics;
 import Utilities.Message;
 import Utilities.Protocol;
@@ -26,24 +25,12 @@ public class Main {
         decisionThread.setDaemon(true);
         decisionThread.start();
 
-        String busHost = "localhost";
-        int busPort = 1133;
-
-        if (args.length == 2) {
-            busHost = args[0];
-            busPort = Integer.parseInt(args[1]);
-        } else {
-            int port = busPort;
-            Thread busThread = new Thread(() -> {
-                try {
-                    new SoftwareBusServer(port, new MessageBus()).start();
-                } catch (IOException e) {
-                    System.err.println("Software Bus stopped: " + e);
-                }
-            }, "software-bus");
-            busThread.setDaemon(true);
-            busThread.start();
-        }
+        // Same arguments as every other program: no arguments = start our own bus on 6004
+        // linked to the router at localhost:5555; "routerHost routerPort [busPort]";
+        // or "--connect busHost busPort" to use an existing bus.
+        BusConnection bus = BusConnection.open(6004, args);
+        String busHost = bus.host;
+        int busPort = bus.port;
 
         // Connect, retrying for up to ~5 s while the bus starts
         Socket socket = null;
@@ -261,19 +248,24 @@ public class Main {
             }
 
             // 3. Publish your own state whenever it changes
-            ReturnMessages msg;
             while ((msg = outgoingMessages.poll()) != null) {
-                switch (msg) {
-                    case ReturnMessages.GOTO g -> Protocol.writeMessage(out, Message.gotoFloor(g.ElevatorNum(), g.FloorNum()));
-                    case ReturnMessages.ServiceFloor s -> Protocol.writeMessage(out, Message.service(s.ElevatorNum(), s.FloorNum()));
-                    case ReturnMessages.ClearRequest c -> {
-                        Protocol.writeMessage(out, Message.clearRequest(c.FloorNum(), c.Direction()));
-                        sb.RemoveHallRequest(c.FloorNum(), c.Direction());
+                // Elevators are numbered 0-3 inside the control center and 1-4 on the bus, hence the + 1.
+                try {
+                    switch (msg) {
+                        case ReturnMessages.GOTO g -> Protocol.writeMessage(out, Message.gotoFloor(g.ElevatorNum() + 1, g.FloorNum()));
+                        case ReturnMessages.ServiceFloor s -> Protocol.writeMessage(out, Message.service(s.ElevatorNum() + 1, s.FloorNum()));
+                        case ReturnMessages.ClearRequest c -> {
+                            Protocol.writeMessage(out, Message.clearRequest(c.FloorNum(), c.Direction()));
+                            sb.RemoveHallRequest(c.FloorNum(), c.Direction());
+                        }
+                        case ReturnMessages.ClearButtons b -> {
+                            Protocol.writeMessage(out, Message.clearButtons(b.ElevatorNum() + 1, b.ButtonNum()));
+                            sb.RemoveCabinRequest(b.ElevatorNum(), b.ButtonNum());
+                        }
                     }
-                    case ReturnMessages.ClearButtons b -> {
-                        Protocol.writeMessage(out, Message.clearButtons(b.ElevatorNum(), b.ButtonNum()));
-                        sb.RemoveCabinRequest(b.ElevatorNum(), b.ButtonNum());
-                    }
+                } catch (IllegalArgumentException e) {
+                    // A bad value must not stop the control center: report it and drop that message.
+                    System.err.println("Control center dropped an invalid message " + msg + ": " + e.getMessage());
                 }
             }
 

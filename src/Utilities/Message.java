@@ -247,6 +247,11 @@ public final class Message {
         return ofPayload(Topics.ELEVATOR_COMMAND, checkElevator(elevator), bit(inService));
     }
 
+    /** SERVICE_STATUS: P1 service state (0 = out of service, 1 = in service). Published by each car's controller. */
+    public static Message serviceStatus(int elevator, boolean inService) {
+        return ofPayload(Topics.SERVICE_STATUS, checkElevator(elevator), bit(inService));
+    }
+
     public int topic() { return topic; }
 
     public int subtopic() { return subtopic; }
@@ -358,6 +363,8 @@ public final class Message {
             case Topics.CLEAR_REQUEST:    return "floor=" + payload(1) + " button=" + payload(2);
             case Topics.CLEAR_BUTTONS:    return "button=" + payload(1);
             case Topics.ELEVATOR_COMMAND: return "inService=" + payload(1);
+            case Topics.CAR_FAULT:        return "fault=" + payload(1);
+            case Topics.SERVICE_STATUS:   return "inService=" + payload(1);
             default:                      return "value=" + value(); // bus commands / unknown topics
         }
     }

@@ -24,7 +24,7 @@ public record State(
             new boolean[] {false, false, false, false},
             new boolean[] {true, true, true, true},
             new int[] {1, 1, 1, 1},
-            new int[] {2, 2, 2, 2},
+            new int[] {0, 0, 0, 0},   // Message.DIR_IDLE
             new ArrayList<Integer>(),
             new ArrayList<Integer>(),
             emptyCabinRequests(4)
