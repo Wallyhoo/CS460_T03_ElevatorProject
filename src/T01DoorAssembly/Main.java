@@ -1,5 +1,7 @@
 package T01DoorAssembly;
 
+import Utilities.Protocol;
+
 import java.io.DataInputStream;
 import java.io.OutputStream;
 import java.net.Socket;
@@ -25,6 +27,8 @@ import java.util.function.BooleanSupplier;
  *
  * Defaults: localhost 6000. The Software Bus must be running.
  */
+
+/*
 public class Main {
 
     static final int CAR = 1;
@@ -222,6 +226,8 @@ public class Main {
      * Blocks or clears the doorway. With our own door that is one call. With --client the door is in
      * the GUI, so we ask you to click its Obstruction Sensor button and wait until the bus reports the change.
      */
+
+/*
     static void sensor(boolean block) throws Exception {
         if (!client) {
             twin.placeObjectInDoorway(block);
@@ -242,6 +248,8 @@ public class Main {
     }
 
     /** Waits up to 20 seconds. */
+
+/*
     static boolean waitFor(BooleanSupplier cond) throws InterruptedException {
         return waitFor(cond, 20000);
     }
@@ -257,3 +265,4 @@ public class Main {
         out.flush();
     }
 }
+*/

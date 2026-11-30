@@ -1,5 +1,8 @@
 package T01DoorAssembly;
 
+import Utilities.Message;
+import Utilities.Topics;
+
 /**
  * The brain of the door. It holds all the door rules and controls the door only
  * through DoorApi, so it works the same with the simulated DoorTwin or with real
@@ -94,13 +97,19 @@ public class DoorManager {
      * for DOOR_COMMAND (topic 8). Body 1 = open, 0 = close. Messages for another
      * car are ignored; subtopic 0 means all cars.
      */
-    public void onMessage(byte[] message) {
-        int sub = DoorBus.subtopic(message);
-        if (sub != carId && sub != 0) return;
-        if (DoorBus.topic(message) != DoorBus.TOPIC_DOOR_COMMAND) return;
-        long v = DoorBus.value(message);
-        if (v == 1) requestOpen();
-        else if (v == 0) requestClose();
+    public void onMessage(Message message) {
+        if (message.topic() != Topics.DOOR_COMMAND) return;
+
+        int sub = message.subtopic();
+        if (sub != carId && sub != Topics.ALL) return;
+
+        int command = message.payload(1);
+
+        if (command == 1) {
+            requestOpen();
+        } else if (command == 0) {
+            requestClose();
+        }
     }
 
     /** Someone wants the door open (rules 3 and 4). */
@@ -171,11 +180,19 @@ public class DoorManager {
                 lastSendMs = now;
             }
         }
-        if (send) { // outside the lock so the bus layer can never deadlock us
+
+        // Publish outside the synchronized block
+        if (send) {
             DoorBus.Link l = link;
+
             if (l != null) {
-                l.send(DoorBus.encode(DoorBus.TOPIC_DOOR_STATE, carId, st));
-                l.send(DoorBus.encode(DoorBus.TOPIC_DOOR_OBSTRUCTION, carId, blocked));
+                l.send(Message.doorStatus(
+                        carId,
+                        st == State.OPEN.ordinal(),
+                        st == State.CLOSED.ordinal(),
+                        blocked == 1,
+                        false
+                ));
             }
         }
     }

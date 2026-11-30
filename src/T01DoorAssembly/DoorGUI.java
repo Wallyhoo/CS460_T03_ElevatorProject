@@ -148,7 +148,7 @@ public class DoorGUI extends Application {
     @Override
     public void start(Stage primaryStage) {
         manager.start();
-        dash = new DoorDash(manager, "localhost", 6000);
+        dash = new DoorDash(manager, "localhost", 5555);
         try{
             dash.start();
         } catch (IOException ex){

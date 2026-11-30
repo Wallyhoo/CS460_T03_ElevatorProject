@@ -1,6 +1,11 @@
 package T01DoorAssembly;
 
-import java.io.DataInputStream;
+import Utilities.Message;
+import Utilities.Protocol;
+import Utilities.Topics;
+
+import java.io.EOFException;
+import java.io.InputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -34,15 +39,39 @@ public class DoorDash {
     private final Object writeLock = new Object();
 
     private Socket socket;
-    private DataInputStream in;
+    private InputStream in;
     private OutputStream out;
     private Thread poller;
     private volatile boolean running = false;
+
+    private int deviceId = 0;
 
     public DoorDash(DoorManager manager, String host, int port) {
         this.manager = manager;
         this.host = host;
         this.port = port;
+    }
+
+    /**
+     * Registers the device with the bus.
+     */
+    private void register() throws IOException {
+        write(Message.of(Protocol.REGISTER, 0, 0));
+
+        Message response = Protocol.readMessage(in);
+
+        if (response == null ||
+                response.topic() != Protocol.REGISTER ||
+                response.subtopic() == 0) {
+
+            throw new IOException("Device registration failed");
+        }
+
+        deviceId = response.subtopic();
+
+        System.out.println(
+                "[DoorDash] Registered device " + deviceId
+        );
     }
 
     /**
@@ -57,21 +86,32 @@ public class DoorDash {
             s.setSoTimeout(TIMEOUT_MS);
             s.setTcpNoDelay(true);
             socket = s;
-            in = new DataInputStream(s.getInputStream());
+            in = s.getInputStream();
             out = s.getOutputStream();
-            write(DoorBus.encode(DoorBus.SUBSCRIBE, DoorBus.TOPIC_DOOR_COMMAND, manager.getCarId()));
+
+            register();
+
+            write(Message.of(
+                    Protocol.SUBSCRIBE,
+                    Topics.DOOR_COMMAND,
+                    manager.getCarId()
+            ));
+
         } catch (IOException e) {
             try {
                 s.close();
-            } catch (IOException ignored) {
-            }
+            } catch (IOException ignored) {}
             throw new IOException("Cannot reach the Software Bus at " + host + ":" + port + " (" + e.getMessage() + ")", e);
         }
+
         manager.attach(this::send);
         running = true;
-        poller = new Thread(this::pollLoop, "DoorDash-Poll");
+
+        poller = new Thread(this::pollLoop, "DoorDash-Poll-" + manager.getCarId());
+
         poller.setDaemon(true);
         poller.start();
+
         System.out.println("[DoorDash] Connected to the Software Bus at " + host + ":" + port + ", car " + manager.getCarId());
     }
 
@@ -94,7 +134,9 @@ public class DoorDash {
     }
 
     /** The manager's outgoing messages end up here. */
-    private void send(byte[] message) {
+    private void send(Message message) {
+        if (!running) return;
+
         try {
             write(message);
         } catch (IOException e) {
@@ -102,34 +144,57 @@ public class DoorDash {
         }
     }
 
-    private void write(byte[] message) throws IOException {
+    private void write(Message message) throws IOException {
         synchronized (writeLock) {
-            out.write(message);
-            out.flush();
+            Protocol.writeMessage(out, message);
         }
     }
 
     private void pollLoop() {
         try {
             while (running) {
-                byte[] message;
-                while (running && (message = get()) != null) {
+                Message message;
+
+                while (running &&
+                        (message = get()) != null) {
+
                     manager.onMessage(message);
                 }
+
                 Thread.sleep(POLL_MS);
             }
-        } catch (InterruptedException ignored) {
+
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+
         } catch (IOException e) {
-            if (running) fail("lost the bus connection: " + e.getMessage());
+            if (running) {
+                fail("Lost connection: " + e.getMessage());
+            }
         }
     }
 
     /** Takes the oldest waiting message for this car, or null if there is none. */
-    private byte[] get() throws IOException {
-        write(DoorBus.encode(DoorBus.GET, DoorBus.TOPIC_DOOR_COMMAND, manager.getCarId()));
-        byte[] reply = new byte[DoorBus.SIZE];
-        in.readFully(reply);
-        return (reply[0] & 0xFF) == DoorBus.NO_MESSAGE ? null : reply;
+    private Message get() throws IOException {
+        write(Message.of(
+                Protocol.GET,
+                Topics.DOOR_COMMAND,
+                manager.getCarId()
+        ));
+
+        Message response = Protocol.readMessage(in);
+
+        if (response == null) {
+            throw new EOFException(
+                    "Software Bus disconnected"
+            );
+        }
+
+        if (response.topic() == Protocol.NO_MESSAGE) {
+            return null;
+        }
+
+        return response;
     }
 
     private void fail(String reason) {

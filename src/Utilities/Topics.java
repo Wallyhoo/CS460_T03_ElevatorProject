@@ -64,6 +64,8 @@ public class Topics {
     public static final int CLEAR_REQUEST = 17;
     /** Control Center, subtopic elevator. P1: elevator panel button 1-10. */
     public static final int CLEAR_BUTTONS = 18;
+    /** Cabin, subtopic elevator. P1: fault (1 = fault) */
+    public static final int CAR_FAULT = 19;
 
     /** True if the topic is one of the catalog topics above. */
     public static boolean isCatalogTopic(int topic) {
@@ -95,6 +97,7 @@ public class Topics {
             case SERVICE:          return "SERVICE";
             case CLEAR_REQUEST:    return "CLEAR_REQUEST";
             case CLEAR_BUTTONS:    return "CLEAR_BUTTONS";
+            case CAR_FAULT:        return "CAR_FAULT";
             default:               return "TOPIC_" + topic;
         }
     }

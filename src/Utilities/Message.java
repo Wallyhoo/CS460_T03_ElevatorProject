@@ -175,6 +175,15 @@ public final class Message {
                 checkFloor(floor), checkRange("direction", leavingDirection, DIR_IDLE, DIR_DOWN));
     }
 
+    /** CAR_FAULT: P1 fault (0 = no fault, 1 = fault). */
+    public static Message carFault(int elevator, boolean fault) {
+        if (!fault) {
+            return ofPayload(Topics.CAR_FAULT, checkElevator(elevator), 0);
+        } else {
+            return ofPayload(Topics.CAR_FAULT, checkElevator(elevator), 1);
+        }
+    }
+
     // ---- Publisher: Hallway Floor Panel
 
     /** UP_CALL (subtopic 0): P1 floor 1-10. */
