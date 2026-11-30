@@ -24,7 +24,6 @@ import java.util.List;
  *   7. the integrated window
  *
  * Subsystems talk to each other only through bus messages; the window only places their views.
- * Options: --tower also opens Team 4's own tower window (speed graph, world view).
  *
  * TODO(control-center-router): step 3 passes the router arguments "localhost 5555 6004". The control
  *   center's Main must start its bus through BusConnection (the fixed T03ControlCenter/Main.java) for
@@ -88,9 +87,6 @@ public class LaunchAll extends Application {
         // 7. The window
         new IntegratedDisplay(elevators, panels, commandCenter.getRoot()).show(stage);
         stage.setOnCloseRequest(e -> Platform.exit());
-        if (getParameters().getRaw().contains("--tower")) {
-            elevators.openTowerWindow(new Stage());
-        }
         System.out.println("Elevator demo running: router " + ROUTER_PORT + ", buses " + COMMAND_CENTER_BUS + ", "
                 + ELEVATOR_BUS + ", " + PANELS_BUS + ", " + CONTROL_CENTER_BUS);
     }
