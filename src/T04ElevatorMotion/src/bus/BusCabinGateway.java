@@ -1,12 +1,15 @@
 package T04ElevatorMotion.src.bus;
 
+import T04ElevatorMotion.src.api.CabinSnapshot;
 import T04ElevatorMotion.src.api.MotionControllerAPI;
+import T04ElevatorMotion.src.api.MotionState;
 import T04ElevatorMotion.src.bus.BusMessageDispatcher;
 import T04ElevatorMotion.src.manager.TripController;
 import T04ElevatorMotion.src.sim.MotionEngine;
 import Utilities.Message;
 import java.util.ArrayDeque;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Translates between elevator cabin state and software-bus messages.
@@ -25,6 +28,11 @@ public class BusCabinGateway {
     private int lastFault = 0;          //0 = nothing announced
     private int lastAlignment = -1;     //-1 = nothing announced yet
     private boolean statusAnnounced = false;
+
+    private final long CABIN_STATIC_INTERVAL = TimeUnit.SECONDS.toNanos(1);
+    private int lastKnownFloor = 0;
+    private Message lastCabinStatus = null;
+    private long lastCabinStatusAt = 1;
 
 
     /**
@@ -105,25 +113,39 @@ public class BusCabinGateway {
             lastAlignment = alignment;
         }
 
-        //CABIN_STATUS is only published when the car has stopped, so nothing is sent while it travels or levels.
-        if (motion.isMoving() || trip.isTripActive()) {
-            statusAnnounced = false;
+        /**
+        This code previously only reported the elevators status when it was stopped and hardcoded the direction
+         to be idle so I made it instead publish every second and put together a message that includes the direction.
+         */
+
+        CabinSnapshot cabin = motion.snapshot();
+        int alignedFloor = cabin.alignedFloor();
+        if (alignedFloor != 0) {
+            lastKnownFloor = alignedFloor;
+        }
+        if (lastKnownFloor == 0) {
             return;
         }
-        if (statusAnnounced) {
-            return;
+
+        boolean moving = cabin.state() != MotionState.STOPPED;
+        boolean stoppedAtFloor = !moving && !trip.isTripActive() && alignedFloor != 0;
+
+        int direction = Message.DIR_IDLE;
+        if (moving) {
+            direction = switch (cabin.direction()) {
+                case Up -> Message.DIR_UP;
+                case Down -> Message.DIR_DOWN;
+            };
         }
-        int floor = 0;
-        for (int f = 1; f <= MotionEngine.FLOORS; f++) {
-            if (motion.isFloorAligned(f)) {
-                floor = f;
-            }
+
+        Message status = Message.cabinStatus(elevator, stoppedAtFloor, lastKnownFloor, direction);
+        long now = System.nanoTime();
+        if (!status.equals(lastCabinStatus) || now - lastCabinStatusAt >= CABIN_STATIC_INTERVAL) {
+            bus.publish(status);
+            lastCabinStatus = status;
+            lastCabinStatusAt = now;
         }
-        //A car stopped between floors (a tripped safety lever) has no floor to report
-        if (floor != 0) {
-            bus.publish(Message.ofPayload(BusCodes.CABIN_STATUS, elevator, 1, floor, BusCodes.DIR_IDLE));
-            statusAnnounced = true;
-        }
+
     }
 
     /** Updates the component for the current simulation step.*/
