@@ -118,16 +118,58 @@ public final class ElevatorSystem {
 
     private static DoorView doorView(DoorTwin twin) {
         return new DoorView() {
-            @Override public double position() { return twin.getPosition(); }
-            @Override public boolean blocked() { return twin.hasObstruction(); }
-            // TODO(load-sensor): return twin.isOverweight() once Team 1's DoorTwin has the load sensor.
-            @Override public boolean overweight() { return false; }
-            @Override public void setBlocked(boolean blocked) { twin.placeObjectInDoorway(blocked); }
-            // TODO(load-sensor): call twin.setOverweight(overweight) once Team 1's DoorTwin has the load sensor.
-            @Override public void setOverweight(boolean overweight) {
-                System.out.println("[TODO] Overload switch needs Team 1's load sensor (DoorTwin.setOverweight)");
+            @Override
+            public double position() {
+                return twin.getPosition();
             }
-            @Override public boolean overweightSupported() { return false; }   // TODO(load-sensor): true
+            @Override
+            public String state() {
+                return twin.getState().name();
+            }
+            @Override
+            public boolean closedSensor() {
+                return twin.isClosedSensor();
+            }
+            @Override
+            public boolean leftOpenSensor() {
+                return twin.isOpenLeftSensor();
+            }
+            @Override
+            public boolean rightOpenSensor() {
+                return twin.isOpenRightSensor();
+            }
+            @Override
+            public boolean beamBroken() {
+                return twin.isBeamBroken();
+            }
+            @Override
+            public boolean sillLoaded() {
+                return twin.isSillLoaded();
+            }
+            @Override
+            public boolean blocked() {
+                return twin.hasObstruction();
+            }
+            @Override
+            public void setBlocked(boolean blocked) {
+                twin.placeObjectInDoorway(blocked);
+            }
+            @Override
+            public void setSillLoaded(boolean loaded) {
+                twin.placeObjectOnSill(loaded);
+            }
+            @Override
+            public boolean overweight() {
+                return false;
+            }
+            @Override
+            public void setOverweight(boolean overweight) {
+                // Not currently supported.
+            }
+            @Override
+            public boolean overweightSupported() {
+                return false;
+            }
         };
     }
 }

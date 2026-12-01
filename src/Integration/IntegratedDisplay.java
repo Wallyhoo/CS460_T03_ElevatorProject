@@ -73,8 +73,9 @@ public final class IntegratedDisplay {
 
     private final List<ShaftView> shafts = new ArrayList<>();
     private final List<DoorLeaves> doorLeaves = new ArrayList<>();
+    private final List<DoorAssemblyPanel> doorPanels = new ArrayList<>();
     private final List<Label> carHeaders = new ArrayList<>();
-    private final List<ToggleButton[]> doorSwitches = new ArrayList<>();
+    // private final List<ToggleButton[]> doorSwitches = new ArrayList<>();
     private final Label[] floorCalls = new Label[PassengerPanels.FLOORS + 1];
     private final Button[] floorButtons = new Button[PassengerPanels.FLOORS + 1];
     private final StackPane hallPanelHolder = new StackPane();
@@ -183,17 +184,11 @@ public final class IntegratedDisplay {
         port.setClip(new Rectangle(COLUMN_WIDTH, SHAFT_VIEW_HEIGHT));
         port.setStyle("-fx-background-color: white; -fx-border-color: #9a9a9a;");
 
-        ToggleButton block = new ToggleButton("Block door");
-        ToggleButton overload = new ToggleButton("Overload");
-        block.setOnAction(e -> door.setBlocked(block.isSelected()));
-        overload.setOnAction(e -> door.setOverweight(overload.isSelected()));
-        overload.setDisable(!door.overweightSupported());   // TODO(load-sensor): enabled once Team 1's door has it
-        doorSwitches.add(new ToggleButton[] {block, overload});
-        HBox switches = new HBox(8, block, overload);
-        switches.setAlignment(Pos.CENTER);
+        DoorAssemblyPanel doorPanel = new DoorAssemblyPanel(door);
+        doorPanels.add(doorPanel);
 
         Node carPanel = scaled(panels.carPanel(car).getGui(), CAR_PANEL_SCALE);
-        VBox column = new VBox(6, header, port, switches, carPanel);
+        VBox column = new VBox(6, header, port, doorPanel, carPanel);
         column.setAlignment(Pos.TOP_CENTER);
         column.setPrefWidth(COLUMN_WIDTH);
         column.setMinWidth(COLUMN_WIDTH);
@@ -253,8 +248,7 @@ public final class IntegratedDisplay {
 
             DoorView door = elevators.doors().get(i);
             doorLeaves.get(i).update(door);
-            doorSwitches.get(i)[0].setSelected(door.blocked());
-            doorSwitches.get(i)[1].setSelected(door.overweight());
+            doorPanels.get(i).update();
         }
         for (int f = 1; f <= PassengerPanels.FLOORS; f++) {
             FloorPanel p = panels.floorPanel(f);

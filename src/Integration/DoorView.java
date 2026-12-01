@@ -11,10 +11,24 @@ package Integration;
 public interface DoorView {
     /** 0 = closed, 1 = fully open. */
     double position();
+    String state();
+
+    // Position sensors
+    boolean closedSensor();
+    boolean leftOpenSensor();
+    boolean rightOpenSensor();
+
+    // Obstruction sensors
+    boolean beamBroken();
+    boolean sillLoaded();
     boolean blocked();
-    boolean overweight();
+
+    // Simulated physical inputs
     void setBlocked(boolean blocked);
+    void setSillLoaded(boolean loaded);
+
+    // Existing overload interface
+    boolean overweight();
     void setOverweight(boolean overweight);
-    /** False until Team 1's door has a load sensor; the window then disables its Overload switch. */
     boolean overweightSupported();
 }
