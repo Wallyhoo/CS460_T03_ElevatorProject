@@ -62,6 +62,10 @@ public class Main {
         Protocol.writeMessage(out, Message.of(Protocol.SUBSCRIBE, Topics.CABIN_CALL, Topics.ELEVATOR_2));
         Protocol.writeMessage(out, Message.of(Protocol.SUBSCRIBE, Topics.CABIN_CALL, Topics.ELEVATOR_3));
         Protocol.writeMessage(out, Message.of(Protocol.SUBSCRIBE, Topics.CABIN_CALL, Topics.ELEVATOR_4));
+        Protocol.writeMessage(out, Message.of(Protocol.SUBSCRIBE, Topics.DOOR_STATUS, Topics.ELEVATOR_1));
+        Protocol.writeMessage(out, Message.of(Protocol.SUBSCRIBE, Topics.DOOR_STATUS, Topics.ELEVATOR_2));
+        Protocol.writeMessage(out, Message.of(Protocol.SUBSCRIBE, Topics.DOOR_STATUS, Topics.ELEVATOR_3));
+        Protocol.writeMessage(out, Message.of(Protocol.SUBSCRIBE, Topics.DOOR_STATUS, Topics.ELEVATOR_4));
 
         while (true) {
             // 2. Drain each subscription: GET until NO_MESSAGE
@@ -131,6 +135,7 @@ public class Main {
                 sb.AddStopped(0, stopped);
                 sb.AddCabinLocation(0, floor);
                 sb.AddCabinDirection(0, direction);
+                sb.ConfirmCabinStatus(0);
             }
             while (true) {
                 Protocol.writeMessage(out, Message.of(Protocol.GET, Topics.CABIN_STATUS, Topics.ELEVATOR_2));
@@ -146,6 +151,7 @@ public class Main {
                 sb.AddStopped(1, stopped);
                 sb.AddCabinLocation(1, floor);
                 sb.AddCabinDirection(1, direction);
+                sb.ConfirmCabinStatus(1);
             }
             while (true) {
                 Protocol.writeMessage(out, Message.of(Protocol.GET, Topics.CABIN_STATUS, Topics.ELEVATOR_3));
@@ -161,6 +167,7 @@ public class Main {
                 sb.AddStopped(2, stopped);
                 sb.AddCabinLocation(2, floor);
                 sb.AddCabinDirection(2, direction);
+                sb.ConfirmCabinStatus(2);
             }
             while (true) {
                 Protocol.writeMessage(out, Message.of(Protocol.GET, Topics.CABIN_STATUS, Topics.ELEVATOR_4));
@@ -176,6 +183,7 @@ public class Main {
                 sb.AddStopped(3, stopped);
                 sb.AddCabinLocation(3, floor);
                 sb.AddCabinDirection(3, direction);
+                sb.ConfirmCabinStatus(3);
             }
 
             while (true) {
@@ -246,6 +254,21 @@ public class Main {
 
                 sb.AddCabinRequest(3, floor);
             }
+            for (int id = 1; id <= 4; id++) {
+                while (true) {
+                    Protocol.writeMessage(out, Message.of(Protocol.GET, Topics.DOOR_STATUS, id));
+                    Message m = Protocol.readMessage(in);
+                    if (m == null) throw new EOFException("Bus closed the connection");
+                    if (m.topic() == Protocol.NO_MESSAGE) break;
+
+                    sb.AddDoorStatus(
+                            id - 1,
+                            m.flag(1),  // Fully open
+                            m.flag(2),  // Fully closed
+                            m.flag(3)  // Obstructed
+                    );
+                }
+            }
 
             // 3. Publish your own state whenever it changes
             // 3. Publish your own state whenever it changes
@@ -264,6 +287,7 @@ public class Main {
                             Protocol.writeMessage(out, Message.clearButtons(b.ElevatorNum() + 1, b.ButtonNum()));
                             sb.RemoveCabinRequest(b.ElevatorNum(), b.ButtonNum());
                         }
+                        case ReturnMessages.DoorCommand d -> Protocol.writeMessage(out, Message.doorCommand(d.ElevatorNum() + 1, d.Open()));
                     }
                 } catch (IllegalArgumentException e) {
                     // A bad value must not stop the control center: report it and drop that message.

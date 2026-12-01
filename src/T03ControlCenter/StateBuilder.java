@@ -9,6 +9,10 @@ public class StateBuilder {
     private final boolean[] Stopped = new boolean[] {true, true, true, true};
     private final int[] CabinLocation = new int[] {1, 1, 1, 1};
     private final int[] CabinDirection = new int[] {0, 0, 0, 0};   // Message.DIR_IDLE
+    private final boolean[] CabinStatusKnown = new boolean[4];
+    private final boolean[] DoorsOpen = new boolean[4];
+    private final boolean[] DoorsClosed = new boolean[4];
+    private final boolean[] DoorsObstructed = new boolean[4];
     private final ArrayList<Integer> UpRequests = new ArrayList<Integer>();
     private final ArrayList<Integer> DownRequests = new ArrayList<Integer>();
     private final ArrayList<ArrayList<Integer>> CabinRequests = new ArrayList<ArrayList<Integer>>();
@@ -64,7 +68,24 @@ public class StateBuilder {
         for (ArrayList<Integer> floors : CabinRequests) {
             cabinCopy.add(new ArrayList<>(floors));
         }
-        return new State(Fire, Keys.clone(), Stopped.clone(), CabinLocation.clone(), CabinDirection.clone(),
-                new ArrayList<>(UpRequests), new ArrayList<>(DownRequests), cabinCopy);
+        return new State(Fire, Keys.clone(), Stopped.clone(), CabinLocation.clone(), CabinDirection.clone(), CabinStatusKnown.clone(),
+                DoorsOpen.clone(), DoorsClosed.clone(), DoorsObstructed.clone(), new ArrayList<>(UpRequests), new ArrayList<>(DownRequests), cabinCopy);
+    }
+
+    public void ConfirmCabinStatus(int i) {
+        if (!CabinStatusKnown[i]) {
+            CabinStatusKnown[i] = true;
+            dirty = true;
+        }
+    }
+
+    public void AddDoorStatus(int i, boolean open, boolean closed, boolean obstructed) {
+        if (DoorsOpen[i] != open || DoorsClosed[i] != closed || DoorsObstructed[i] != obstructed) {
+            DoorsOpen[i] = open;
+            DoorsClosed[i] = closed;
+            DoorsObstructed[i] = obstructed;
+
+            dirty = true;
+        }
     }
 }

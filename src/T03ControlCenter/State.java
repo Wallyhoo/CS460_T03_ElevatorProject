@@ -8,6 +8,10 @@ public record State(
     boolean[] Stopped,
     int[] CabinLocation,
     int[] CabinDirection,
+    boolean[] CabinStatusKnown,
+    boolean[] DoorsOpen,
+    boolean[] DoorsClosed,
+    boolean[] DoorsObstructed,
     ArrayList<Integer> UpRequests,
     ArrayList<Integer> DownRequests,
     ArrayList<ArrayList<Integer>> CabinRequests
@@ -25,6 +29,10 @@ public record State(
             new boolean[] {true, true, true, true},
             new int[] {1, 1, 1, 1},
             new int[] {0, 0, 0, 0},   // Message.DIR_IDLE
+            new boolean[] {false, false, false, false},
+            new boolean[] {false, false, false, false},
+            new boolean[] {false, false, false, false},
+            new boolean[] {false, false, false, false},
             new ArrayList<Integer>(),
             new ArrayList<Integer>(),
             emptyCabinRequests(4)

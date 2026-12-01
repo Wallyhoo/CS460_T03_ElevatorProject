@@ -8,4 +8,6 @@ public sealed interface ReturnMessages {
     record ClearRequest(int FloorNum, int Direction) implements ReturnMessages {}
 
     record ClearButtons(int ElevatorNum, int ButtonNum) implements ReturnMessages {}
+
+    record DoorCommand(int ElevatorNum, boolean Open) implements ReturnMessages {}
 }

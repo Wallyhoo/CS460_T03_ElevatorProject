@@ -13,6 +13,26 @@ public class ControlCenterManager {
     final int numElevators = 4;
     List<SortedSet<Integer>> elevatorQueues = new ArrayList<>();
 
+    private enum Phase {
+        IDLE,
+        OPENING,
+        OPEN,
+        CLOSING,
+        TRAVELLING
+    }
+
+    private final Phase[] phases = {
+            Phase.IDLE,
+            Phase.IDLE,
+            Phase.IDLE,
+            Phase.IDLE
+    };
+
+    private final int[] targets = new int[4];
+    private final long[] openedAt = new long[4];
+
+    private static final long HOLD_TIME_MS = 3000;
+
 
     public ControlCenterManager(LatestState state, OutgoingMessages outgoing) {
         this.state = state;
@@ -27,9 +47,10 @@ public class ControlCenterManager {
         State last = null;
         while (true) {
             State s = state.get();
-            if (s == last) { Thread.sleep(10); continue; }
-            HandleRequestQueues(s, last);
-            last = s;
+            if (s != last) {
+                HandleRequestQueues(s, last);
+                last = s;
+            }
 
             for (int i = 0; i < numElevators; i++) {
                 if (s.KeysOn()[i]) {
@@ -49,6 +70,8 @@ public class ControlCenterManager {
             if (s.Fire()) {
                 for (int f : s.UpRequests()) outgoing.send(new ReturnMessages.ClearRequest(f, Message.DIR_UP));
                 for (int f : s.DownRequests()) outgoing.send(new ReturnMessages.ClearRequest(f, Message.DIR_DOWN));}
+
+            Thread.sleep(10);
         }
     }
 
@@ -71,32 +94,93 @@ public class ControlCenterManager {
     }
 
     private void ServeAndAdvance(State s, int i) {
+
+        if (!s.CabinStatusKnown()[i]) return;
         int cur = s.CabinLocation()[i];
-        SortedSet<Integer> q = elevatorQueues.get(i);
 
-        if (q.remove(cur)) {
-            outgoing.send(new ReturnMessages.ClearButtons(i, cur));
-            if (s.UpRequests().contains(cur))   outgoing.send(new ReturnMessages.ClearRequest(cur, Message.DIR_UP));
-            if (s.DownRequests().contains(cur)) outgoing.send(new ReturnMessages.ClearRequest(cur, Message.DIR_DOWN));}
+        switch (phases[i]) {
 
-        SortedSet<Integer> above = q.tailSet(cur + 1), below = q.headSet(cur);
-        Integer next = null;
-        if (s.CabinDirection()[i] == Message.DIR_DOWN) {
-            if (!below.isEmpty()) {
-                next = below.last();
-            } else if (!above.isEmpty()) {
-                next = above.first();
+            case IDLE -> {
+                if (s.Stopped()[i]) {
+                    outgoing.send(new ReturnMessages.DoorCommand(i, true));
+                    phases[i] = Phase.OPENING;
+                }
             }
-        } else {
-            if (!above.isEmpty()) {
-                next = above.first();
-            } else if (!below.isEmpty()) {
-                next = below.last();
+
+            case OPENING -> {
+                if (s.DoorsOpen()[i]) {
+                    openedAt[i] = System.currentTimeMillis();
+                    phases[i] = Phase.OPEN;
+                }
+            }
+
+            case OPEN -> {
+                ClearServedRequests(s, i);
+                Integer next = SelectNextFloor(s, i);
+                if (next == null) return;
+                if (System.currentTimeMillis() - openedAt[i] < HOLD_TIME_MS) return;
+                if (s.DoorsObstructed()[i]) return;
+                targets[i] = next;
+                outgoing.send(new ReturnMessages.DoorCommand(i, false));
+                phases[i] = Phase.CLOSING;
+            }
+
+            case CLOSING -> {
+                if (s.DoorsObstructed()[i]) {
+                    outgoing.send(new ReturnMessages.DoorCommand(i, true));
+                    phases[i] = Phase.OPENING;
+                    return;
+                }
+
+                if (s.DoorsClosed()[i]) {
+                    outgoing.send(new ReturnMessages.ServiceFloor(i, targets[i]));
+                    phases[i] = Phase.TRAVELLING;
+                }
+            }
+
+            case TRAVELLING -> {
+                if (s.Stopped()[i] && cur == targets[i]) {
+                    outgoing.send(new ReturnMessages.DoorCommand(i, true));
+                    phases[i] = Phase.OPENING;
+                }
             }
         }
+    }
 
-        if (next != null) outgoing.send(new ReturnMessages.ServiceFloor(i, next));
-        System.out.println("Elevator " + i + " is servicing floor " + next);
+    private Integer SelectNextFloor(State s, int i) {
+        int cur = s.CabinLocation()[i];
+
+        SortedSet<Integer> q = elevatorQueues.get(i);
+
+        SortedSet<Integer> above = q.tailSet(cur + 1);
+        SortedSet<Integer> below = q.headSet(cur);
+
+        if (s.CabinDirection()[i] == Message.DIR_DOWN) {
+            if (!below.isEmpty()) return below.last();
+            if (!above.isEmpty()) return above.first();
+        } else {
+            if (!above.isEmpty()) return above.first();
+            if (!below.isEmpty()) return below.last();
+        }
+
+        return null;
+    }
+
+    private void ClearServedRequests(State s, int i) {
+
+        int cur = s.CabinLocation()[i];
+
+        if (elevatorQueues.get(i).remove(cur)) {
+
+            outgoing.send(new ReturnMessages.ClearButtons(i, cur));
+
+            if (s.UpRequests().contains(cur)) {
+                outgoing.send(new ReturnMessages.ClearRequest(cur, Message.DIR_UP));
+            }
+
+            if (s.DownRequests().contains(cur)) {outgoing.send(new ReturnMessages.ClearRequest(cur, Message.DIR_DOWN));
+            }
+        }
     }
 
     private int GetClosestUpElevator(State s, int floorNumber) {
