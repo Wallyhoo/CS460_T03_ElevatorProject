@@ -48,7 +48,7 @@ public class SoftwareBusClient implements Runnable{
                     Message message = Protocol.readMessage(in);
                     // null pointer error checking
                     if (message == null) {
-                        throw new NullPointerException("ERROR! message is null! message must never be null!");
+                        continue;
                     }
                     // Handle subscription methods here:
                     switch (message.topic()) {
