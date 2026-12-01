@@ -42,7 +42,7 @@ public class DoorAssemblyPanel extends VBox {
                         "-fx-border-color: #9a9a9a;"
         );
 
-        Label title = new Label("T01 - Door Assembly");
+        Label title = new Label("Door Assembly");
         title.setStyle("-fx-font-weight: bold;");
 
         position.setMaxWidth(Double.MAX_VALUE);

@@ -44,35 +44,111 @@ public class ControlCenterManager {
     }
 
     public void run() throws InterruptedException {
+
         State last = null;
+
         while (true) {
+
             State s = state.get();
+
+            // Handle events only when the state changes.
             if (s != last) {
-                HandleRequestQueues(s, last);
+
+                boolean fireStarted = s.Fire() && (last == null || !last.Fire());
+
+                boolean fireEnded = !s.Fire() && last != null && last.Fire();
+
+                if (fireStarted) {
+                    BeginFireRecall(s);
+                }
+
+                if (fireEnded) {
+                    // Clear button panels:
+                    for (int j = 0; j < numElevators; j++) {
+                        for (int f = 1; f <= 10; f++) {
+                            outgoing.send(new ReturnMessages.ClearButtons(j, f));
+                        }
+                    }
+                    System.out.println("Fire alarm cleared");
+                }
+
+                if (!s.Fire()) {
+                    HandleRequestQueues(s, last);
+                }
+
                 last = s;
             }
 
+            // Evaluate the state machine continuously.
             for (int i = 0; i < numElevators; i++) {
-                if (s.KeysOn()[i]) {
-                    if (s.Stopped()[i]) ServeAndAdvance(s, i);
-                    System.out.println("Key in Elevator " + i);
-                }
-                else if (s.Fire()) {
-                    elevatorQueues.get(i).clear();
-                    for (int f = 1; f <= 10; f++) outgoing.send(new ReturnMessages.ClearButtons(i, f));
-                    outgoing.send(new ReturnMessages.ServiceFloor(i, 1));
-                    System.out.println("Fire detected, sending all elevators to first floor");
-                }
-                else if (s.Stopped()[i]) {
+
+                if (s.Fire() && !s.KeysOn()[i]) {
+                    HandleFireRecall(s, i);
+                } else {
                     ServeAndAdvance(s, i);
                 }
             }
-            if (s.Fire()) {
-                for (int f : s.UpRequests()) outgoing.send(new ReturnMessages.ClearRequest(f, Message.DIR_UP));
-                for (int f : s.DownRequests()) outgoing.send(new ReturnMessages.ClearRequest(f, Message.DIR_DOWN));}
 
             Thread.sleep(10);
         }
+    }
+
+    private void BeginFireRecall(State s) {
+        System.out.println("Fire detected: beginning recall");
+        for (int i = 0; i < numElevators; i++) {
+
+            // Preserve the original firefighter key override.
+            if (s.KeysOn()[i]) continue;
+
+            // Cancel normal destinations.
+            elevatorQueues.get(i).clear();
+            // Clear outstanding passenger requests.
+            for (int f = 1; f <= 10; f++) {
+                outgoing.send(new ReturnMessages.ClearButtons(i, f));
+            }
+
+            // Recall elevator to floor 1.
+            elevatorQueues.get(i).add(1);
+
+            // Override a pending departure, but not an active trip.
+            if (phases[i] == Phase.CLOSING) {
+                targets[i] = 1;
+            }
+        }
+
+        // Clear hallway requests.
+        for (int f : s.UpRequests()) {
+            outgoing.send(new ReturnMessages.ClearRequest(f, Message.DIR_UP));
+        }
+
+        for (int f : s.DownRequests()) {
+            outgoing.send(new ReturnMessages.ClearRequest(f, Message.DIR_DOWN));
+        }
+    }
+
+    private void HandleFireRecall(State s, int i) {
+
+        SortedSet<Integer> q = elevatorQueues.get(i);
+
+        // Discard normal destinations.
+        q.clear();
+
+        // Keep floor 1 as the recall destination.
+        q.add(1);
+
+        // If currently closing, override the next destination.
+        if (phases[i] == Phase.CLOSING) {
+            targets[i] = 1;
+        }
+
+        // Already recalled and fully open.
+        if (phases[i] == Phase.OPEN && s.Stopped()[i] && s.CabinLocation()[i] == 1 && s.DoorsOpen()[i]) {
+            q.clear();
+            return;
+        }
+
+        // Use the existing door and movement state machine.
+        ServeAndAdvance(s, i);
     }
 
     private void HandleRequestQueues(State s, State prev) {
@@ -118,7 +194,7 @@ public class ControlCenterManager {
                 ClearServedRequests(s, i);
                 Integer next = SelectNextFloor(s, i);
                 if (next == null) return;
-                if (System.currentTimeMillis() - openedAt[i] < HOLD_TIME_MS) return;
+                if ((!s.Fire() || s.KeysOn()[i]) && System.currentTimeMillis() - openedAt[i] < HOLD_TIME_MS) return;
                 if (s.DoorsObstructed()[i]) return;
                 targets[i] = next;
                 outgoing.send(new ReturnMessages.DoorCommand(i, false));
@@ -140,6 +216,15 @@ public class ControlCenterManager {
 
             case TRAVELLING -> {
                 if (s.Stopped()[i] && cur == targets[i]) {
+                    // During fire recall, skip opening at other floors.
+                    if (s.Fire() && !s.KeysOn()[i] && cur != 1) {
+                        targets[i] = 1;
+                        outgoing.send(new ReturnMessages.DoorCommand(i, false));
+                        phases[i] = Phase.CLOSING;
+                        return;
+                    }
+
+                    // Normal arrival or arrival at recall floor.
                     outgoing.send(new ReturnMessages.DoorCommand(i, true));
                     phases[i] = Phase.OPENING;
                 }
