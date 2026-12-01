@@ -271,7 +271,6 @@ public class Main {
             }
 
             // 3. Publish your own state whenever it changes
-            // 3. Publish your own state whenever it changes
             ReturnMessages msg;
             while ((msg = outgoingMessages.poll()) != null) {
                 // Elevators are numbered 0-3 inside the control center and 1-4 on the bus, hence the + 1.

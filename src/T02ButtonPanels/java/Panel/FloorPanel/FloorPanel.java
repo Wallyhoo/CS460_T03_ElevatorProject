@@ -26,7 +26,9 @@ public class FloorPanel {
     private final FloorPanelGUI gui;
 
     private boolean alarmOn;
-    private Direction requestedDirection = Direction.IDLE;
+    private boolean upRequested;
+    private boolean downRequested;
+    private Direction lastRequested = Direction.IDLE;   // used by getRequestedDirection when both are lit
     private Consumer<Direction> directionRequestHandler;
     private BiConsumer<String, Boolean> alarmHandler;
     private Consumer<floorState> stateListener;
@@ -35,10 +37,13 @@ public class FloorPanel {
      * Holds the current state of a floor panel.
      * @param floorNumber the floor it is on
      * @param alarmOn whether the alarm is currently on
-     * @param requestedDirection what direction is requested for an elevator at that floor
+     * @param requestedDirection one direction requested at that floor (the most recent one if both are)
+     * @param upRequested whether an elevator going up is requested at that floor
+     * @param downRequested whether an elevator going down is requested at that floor
      * @param elevatorStatuses the state of all 4 elevators
      */
     public record floorState(String floorNumber, boolean alarmOn, Direction requestedDirection,
+                             boolean upRequested, boolean downRequested,
                              Map<Integer, ElevatorStatus> elevatorStatuses) {
         public floorState {
             elevatorStatuses = Collections.unmodifiableMap(new LinkedHashMap<>(elevatorStatuses));
@@ -67,15 +72,24 @@ public class FloorPanel {
             elevatorStatuses.put(elevator, null);
         }
 
-        gui = new FloorPanelGUI(this::requestDirection, this::toggleAlarm);
+        gui = new FloorPanelGUI(this::requestDirection, this::pressAlarm);
         gui.render(getFloorState());
     }
 
     /** getters for information stored by the panel */
-    public floorState getFloorState() { return new floorState(floorNumber, alarmOn, requestedDirection, elevatorStatuses); }
+    public floorState getFloorState() {
+        return new floorState(floorNumber, alarmOn, getRequestedDirection(), upRequested, downRequested, elevatorStatuses);
+    }
     public String getFloorNumber() { return floorNumber; }
     public boolean alarmPressed() { return alarmOn; }
-    public Direction getRequestedDirection() { return requestedDirection; }
+    public boolean isUpRequested() { return upRequested; }
+    public boolean isDownRequested() { return downRequested; }
+    public Direction getRequestedDirection() {
+        if (upRequested && downRequested) return lastRequested;
+        if (upRequested) return Direction.UP;
+        if (downRequested) return Direction.DOWN;
+        return Direction.IDLE;
+    }
     public Direction getElevatorDirection(int elevatorNumber) {
         checkElevatorNumber(elevatorNumber);
         ElevatorStatus status = elevatorStatuses.get(elevatorNumber);
@@ -94,12 +108,41 @@ public class FloorPanel {
         notifyStateListener();
     }
 
+    // when a passenger presses the alarm, called by gui. It can only raise the alarm; the system clears it.
+    private void pressAlarm() { setAlarmOn(true); }
+
     // play the arrival sound
     public void ding() { SoundEffects.playDing(); }
 
-    /** update the direction of an elevator */
+    /** light the requested direction (UP or DOWN, keeping the other), or clear both with IDLE */
     public void updateDirection(Direction direction) {
-        requestedDirection = Objects.requireNonNull(direction, "Direction cannot be null.");
+        Objects.requireNonNull(direction, "Direction cannot be null.");
+        if (direction == Direction.UP) {
+            upRequested = true;
+            lastRequested = Direction.UP;
+        } else if (direction == Direction.DOWN) {
+            downRequested = true;
+            lastRequested = Direction.DOWN;
+        } else {
+            upRequested = false;
+            downRequested = false;
+        }
+        notifyStateListener();
+    }
+
+    /** set or clear only the up request */
+    public void setUpRequested(boolean requested) {
+        if (upRequested == requested) return;
+        upRequested = requested;
+        if (requested) lastRequested = Direction.UP;
+        notifyStateListener();
+    }
+
+    /** set or clear only the down request */
+    public void setDownRequested(boolean requested) {
+        if (downRequested == requested) return;
+        downRequested = requested;
+        if (requested) lastRequested = Direction.DOWN;
         notifyStateListener();
     }
 

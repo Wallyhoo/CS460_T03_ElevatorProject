@@ -72,8 +72,13 @@ public class ControlCenterManager {
                     System.out.println("Fire alarm cleared");
                 }
 
+                HandleKeysRemoved(s, last);
+
                 if (!s.Fire()) {
                     HandleRequestQueues(s, last);
+                } else {
+                    DismissHallRequests(s);
+                    HandleFireCabinRequests(s, last);
                 }
 
                 last = s;
@@ -165,6 +170,46 @@ public class ControlCenterManager {
             for (int floor : s.CabinRequests().get(i)) {
                 if (prev != null && prev.CabinRequests().get(i).contains(floor)) continue;
                 elevatorQueues.get(i).add(floor);
+            }
+        }
+    }
+
+    // During fire mode hall calls are dismissed as soon as they arrive.
+    private void DismissHallRequests(State s) {
+        for (int f : s.UpRequests()) {
+            outgoing.send(new ReturnMessages.ClearRequest(f, Message.DIR_UP));
+        }
+        for (int f : s.DownRequests()) {
+            outgoing.send(new ReturnMessages.ClearRequest(f, Message.DIR_DOWN));
+        }
+    }
+
+    // When a car's key is removed, its floor buttons are cleared and their destinations dropped.
+    private void HandleKeysRemoved(State s, State prev) {
+        if (prev == null) return;
+        for (int i = 0; i < numElevators; i++) {
+            if (!prev.KeysOn()[i] || s.KeysOn()[i]) continue;
+            for (int floor : s.CabinRequests().get(i)) {
+                elevatorQueues.get(i).remove(floor);
+            }
+            for (int f = 1; f <= 10; f++) {
+                outgoing.send(new ReturnMessages.ClearButtons(i, f));
+            }
+        }
+    }
+
+    // During fire mode only a car with the firefighter key in takes cabin calls.
+    private void HandleFireCabinRequests(State s, State prev) {
+        for (int i = 0; i < numElevators; i++) {
+            boolean keyJustTurned = s.KeysOn()[i] && (prev == null || !prev.KeysOn()[i]);
+            for (int floor : s.CabinRequests().get(i)) {
+                boolean isNew = prev == null || !prev.CabinRequests().get(i).contains(floor);
+                if (s.KeysOn()[i]) {
+                    if (isNew || keyJustTurned) elevatorQueues.get(i).add(floor);
+                } else if (isNew) {
+                    // Car buttons do nothing during recall: turn the light back off so it can be pressed again.
+                    outgoing.send(new ReturnMessages.ClearButtons(i, floor));
+                }
             }
         }
     }
