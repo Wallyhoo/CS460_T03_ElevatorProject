@@ -39,7 +39,7 @@ public class SoftwareBusClient implements Runnable{
 
     // Runs the listening loop for the connected client
     @Override
-    public void run() {
+    public void run() throws RuntimeException {
         bus.addClient(this);
 
         try (socket) {
@@ -95,6 +95,9 @@ public class SoftwareBusClient implements Runnable{
                     }
 
                 } catch (IOException e) {
+                    if (!running) {
+                        break;
+                    }
                     throw new RuntimeException(e);
                 }
             }
