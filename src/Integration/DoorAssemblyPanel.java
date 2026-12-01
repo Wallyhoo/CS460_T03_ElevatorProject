@@ -17,12 +17,12 @@ public class DoorAssemblyPanel extends VBox {
     private final Label state = new Label();
     private final ProgressBar position = new ProgressBar(0);
 
-    private final Circle leftSensor = new Circle(5);
-    private final Circle rightSensor = new Circle(5);
-    private final Circle closedSensor = new Circle(5);
+    private final Circle leftSensor = new Circle(6);
+    private final Circle rightSensor = new Circle(6);
+    private final Circle closedSensor = new Circle(6);
 
-    private final Circle beamSensor = new Circle(5);
-    private final Circle sillSensor = new Circle(5);
+    private final Circle beamSensor = new Circle(6);
+    private final Circle sillSensor = new Circle(6);
 
     private final ToggleButton blockBeam =
             new ToggleButton("Block beam");
@@ -43,7 +43,10 @@ public class DoorAssemblyPanel extends VBox {
         );
 
         Label title = new Label("Door Assembly");
-        title.setStyle("-fx-font-weight: bold;");
+        title.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+        state.setStyle("-fx-font-size: 15px;");
+        blockBeam.setStyle("-fx-font-size: 14px;");
+        loadSill.setStyle("-fx-font-size: 14px;");
 
         position.setMaxWidth(Double.MAX_VALUE);
 
@@ -89,7 +92,7 @@ public class DoorAssemblyPanel extends VBox {
 
     private VBox indicator(String name, Circle light) {
         Label label = new Label(name);
-        label.setStyle("-fx-font-size: 10px;");
+        label.setStyle("-fx-font-size: 13px;");
 
         VBox box = new VBox(3, light, label);
         box.setAlignment(Pos.CENTER);

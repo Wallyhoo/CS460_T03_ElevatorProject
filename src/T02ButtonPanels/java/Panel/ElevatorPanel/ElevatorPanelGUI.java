@@ -292,17 +292,28 @@ final class ElevatorPanelGUI {
         button.setGraphic(createImage(imagePath, 46, 36));
     }
 
+    /** Images by path and size, decoded once at about the size they're shown and shared by all panels. */
+    private static final java.util.Map<String, Image> IMAGE_CACHE = new java.util.HashMap<>();
+
     /** create an image from a path */
     private ImageView createImage(String imagePath, double width, double height) {
         if (imagePath == null || imagePath.isBlank()) return null;
+        Image image = IMAGE_CACHE.computeIfAbsent(imagePath + "@" + width + "x" + height,
+                key -> loadImage(imagePath, width, height));
+        if (image == null) return null;
+        ImageView imageView = new ImageView(image);
+        imageView.setFitWidth(width);
+        imageView.setFitHeight(height);
+        imageView.setPreserveRatio(true);
+        return imageView;
+    }
 
+    /** Decodes the file at twice the display size (so it stays sharp when the window is scaled up). */
+    private Image loadImage(String imagePath, double width, double height) {
         try (InputStream stream = getClass().getResourceAsStream(imagePath)) {
             if (stream == null) return null;
-            ImageView imageView = new ImageView(new Image(stream));
-            imageView.setFitWidth(width);
-            imageView.setFitHeight(height);
-            imageView.setPreserveRatio(true);
-            return imageView;
+            Image image = new Image(stream, width * 2, height * 2, true, true);
+            return image.isError() ? null : image;
         } catch (IOException | RuntimeException exception) {
             return null;
         }
